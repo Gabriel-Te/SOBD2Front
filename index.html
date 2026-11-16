@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Telemetria OBD-II</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #0f172a;
+      --panel: #111827;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --green: #4ade80;
+      --red: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--background);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      margin-top: 0;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid #374151;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+
+    #status {
+      font-weight: bold;
+      font-size: 18px;
+    }
+
+    .connected {
+      color: var(--green);
+    }
+
+    .disconnected {
+      color: var(--red);
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: minmax(260px, 320px) 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .sidebar,
+    .charts-area {
+      min-width: 0;
+    }
+
+    .pid-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pid-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .pid-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pid-code {
+      color: var(--green);
+      font-weight: bold;
+      font-family: monospace;
+    }
+
+    .pid-unit {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .pid-name {
+      margin-top: 6px;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .pid-value {
+      margin-top: 10px;
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .pid-time {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 18px;
+    }
+
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      min-width: 0;
+    }
+
+    .chart-card h3 {
+      margin-bottom: 12px;
+    }
+
+    .chart-wrapper {
+      position: relative;
+      height: 300px;
+    }
+
+    #log {
+      background: #020817;
+      color: #d1fae5;
+      border: 1px solid var(--border);
+      padding: 12px;
+      border-radius: 8px;
+      height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    @media (max-width: 900px) {
+      .dashboard {
+        grid-template-columns: 1fr;
+      }
+
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>Telemetria OBD-II</h1>
+
+  <div class="panel">
+    <div id="status" class="disconnected">Desconectado</div>
+  </div>
+
+  <div class="dashboard">
+    <aside class="panel sidebar">
+      <h2>Últimos valores</h2>
+      <div id="pidList" class="pid-list"></div>
+    </aside>
+
+    <main class="panel charts-area">
+      <h2>Gráficos</h2>
+      <div id="chartsContainer" class="charts-grid"></div>
+    </main>
+  </div>
+
+  <div class="panel">
+    <h2>Logs</h2>
+    <pre id="log"></pre>
+  </div>
+
+  <script>
+    const statusElement = document.getElementById("status");
+    const pidListElement = document.getElementById("pidList");
+    const chartsContainer = document.getElementById("chartsContainer");
+    const logElement = document.getElementById("log");
+
+    const MAX_POINTS = 40;
+
+    const chartDefinitions = {
+      "RPM vs Tempo": {
+        xLabel: "Tempo desde o início da leitura (ms)",
+        yLabel: "RPM",
+        normalizeX: true,
+        color: "#4ade80"
+      },
+      "RPM vs Velocidade": {
+        xLabel: "Velocidade (km/h)",
+        yLabel: "RPM",
+        normalizeX: false,
+        color: "#60a5fa"
+      },
+      "MAP vs RPM": {
+        xLabel: "RPM",
+        yLabel: "MAP (kPa)",
+        normalizeX: false,
+        color: "#facc15"
+      },
+      "TPS vs RPM": {
+        xLabel: "RPM",
+        yLabel: "TPS (%)",
+        normalizeX: false,
+        color: "#f472b6"
+      }
+    };
+
+    const chartStates = new Map();
+
+    function log(message) {
+      const currentTime = new Date().toLocaleTimeString();
+
+      logElement.textContent += `[${currentTime}] ${message}\n`;
+      logElement.scrollTop = logElement.scrollHeight;
+    }
+
+    function formatDeviceTimestamp(timestamp) {
+      const milliseconds = Number(timestamp);
+
+      if (!Number.isFinite(milliseconds)) {
+        return "-";
+      }
+
+      const totalSeconds = Math.floor(milliseconds / 1000);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+
+      return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    }
+
+    function formatValue(value) {
+      return Number(value).toLocaleString("pt-BR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function updatePidList(payload) {
+      pidListElement.innerHTML = payload
+        .map(item => `
+          <article class="pid-card">
+            <div class="pid-header">
+              <span class="pid-code">${item.pid}</span>
+              <span class="pid-unit">${item.unit ?? ""}</span>
+            </div>
+
+            <div class="pid-name">${item.name ?? "PID desconhecido"}</div>
+
+            <div class="pid-value">
+              ${formatValue(item.value)}
+              <span class="pid-unit">${item.unit ?? ""}</span>
+            </div>
+
+            <div class="pid-time">
+              Leitura: ${formatDeviceTimestamp(item.timestamp)}
+            </div>
+          </article>
+        `)
+        .join("");
+    }
+
+    function createChartState(chartName) {
+      if (chartStates.has(chartName)) {
+        return chartStates.get(chartName);
+      }
+
+      const definition = chartDefinitions[chartName] ?? {
+        xLabel: "X",
+        yLabel: "Y",
+        normalizeX: false,
+        color: "#4ade80"
+      };
+
+      const chartCard = document.createElement("section");
+      chartCard.className = "chart-card";
+
+      const title = document.createElement("h3");
+      title.textContent = chartName;
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "chart-wrapper";
+
+      const canvas = document.createElement("canvas");
+
+      wrapper.appendChild(canvas);
+      chartCard.appendChild(title);
+      chartCard.appendChild(wrapper);
+      chartsContainer.appendChild(chartCard);
+
+      const chart = new Chart(canvas, {
+        type: "line",
+        data: {
+          datasets: [
+            {
+              label: definition.yLabel,
+              data: [],
+              borderColor: definition.color,
+              backgroundColor: `${definition.color}33`,
+              borderWidth: 2,
+              pointRadius: 2,
+              tension: 0.25,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          parsing: false,
+          scales: {
+            x: {
+              type: "linear",
+              title: {
+                display: true,
+                text: definition.xLabel
+              }
+            },
+            y: {
+              title: {
+                display: true,
+                text: definition.yLabel
+              }
+            }
+          },
+          plugins: {
+            legend: {
+              display: true
+            }
+          }
+        }
+      });
+
+      const state = {
+        chartName,
+        definition,
+        chart,
+        originX: null,
+        lastRawX: null
+      };
+
+      chartStates.set(chartName, state);
+
+      return state;
+    }
+
+    function addChartPoint(payload) {
+      const chartName = payload.chart;
+
+      if (!chartName) {
+        return;
+      }
+
+      const rawX = Number(payload.x);
+      const y = Number(
+        Array.isArray(payload.y)
+          ? payload.y[0]
+          : payload.y
+      );
+
+      if (!Number.isFinite(rawX) || !Number.isFinite(y)) {
+        return;
+      }
+
+      const state = createChartState(chartName);
+
+      // Detecta reinicialização do ESP32.
+      if (
+        state.lastRawX !== null &&
+        state.definition.normalizeX &&
+        rawX < state.lastRawX
+      ) {
+        state.originX = rawX;
+        state.chart.data.datasets[0].data = [];
+      }
+
+      if (
+        state.originX === null &&
+        state.definition.normalizeX
+      ) {
+        state.originX = rawX;
+      }
+
+      state.lastRawX = rawX;
+
+      const x = state.definition.normalizeX
+        ? rawX - state.originX
+        : rawX;
+
+      const dataset = state.chart.data.datasets[0].data;
+
+      dataset.push({
+        x,
+        y
+      });
+
+      if (dataset.length > MAX_POINTS) {
+        dataset.shift();
+      }
+
+      state.chart.update("none");
+    }
+
+    const connection = new signalR.HubConnectionBuilder()
+      .withUrl("http://localhost:5000/hubs/telemetry")
+      .withAutomaticReconnect()
+      .build();
+
+    connection.on("deviceStatus", message => {
+      log("deviceStatus: " + JSON.stringify(message));
+
+      statusElement.textContent = message.connected
+        ? "Conectado"
+        : "Desconectado";
+
+      statusElement.className = message.connected
+        ? "connected"
+        : "disconnected";
+    });
+
+    connection.on("pidValue", payload => {
+      log("pidValue: " + JSON.stringify(payload));
+      updatePidList(payload);
+    });
+
+    connection.on("chartPoint", payload => {
+      log("chartPoint: " + JSON.stringify(payload));
+      addChartPoint(payload);
+    });
+
+    connection.onreconnecting(() => {
+      statusElement.textContent = "Reconectando...";
+      statusElement.className = "disconnected";
+      log("Reconectando...");
+    });
+
+    connection.onreconnected(() => {
+      statusElement.textContent = "Conectado";
+      statusElement.className = "connected";
+      log("Reconectado.");
+    });
+
+    connection.onclose(() => {
+      statusElement.textContent = "Desconectado";
+      statusElement.className = "disconnected";
+      log("Conexão fechada.");
+    });
+
+    async function start() {
+      try {
+        await connection.start();
+
+        statusElement.textContent = "Conectado";
+        statusElement.className = "connected";
+        log("Conectado ao hub.");
+      } catch (error) {
+        statusElement.textContent = "Erro";
+        statusElement.className = "disconnected";
+        log("Erro ao conectar: " + error);
+      }
+    }
+
+    start();
+  </script>
+</body>
+</html>
