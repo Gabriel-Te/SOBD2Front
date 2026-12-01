@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Telemetria OBD-II</title>
+  <title>SOBD2 - Telemetria OBD-II</title>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
@@ -18,7 +18,11 @@
       --text: #e2e8f0;
       --muted: #94a3b8;
       --green: #4ade80;
+      --blue: #60a5fa;
+      --yellow: #facc15;
+      --pink: #f472b6;
       --red: #f87171;
+      --orange: #fb923c;
     }
 
     * {
@@ -35,9 +39,32 @@
 
     h1,
     h2,
-    h3,
-    h4 {
+    h3 {
       margin-top: 0;
+    }
+
+    button,
+    input {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--card);
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    button:hover {
+      filter: brightness(1.2);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
     }
 
     .panel {
@@ -61,16 +88,108 @@
       color: var(--red);
     }
 
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .toolbar label {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .primary {
+      background: #166534;
+    }
+
+    .danger {
+      background: #991b1b;
+    }
+
+    .secondary {
+      background: #1d4ed8;
+    }
+
+    .neutral {
+      background: #475569;
+    }
+
+    .recording-status {
+      margin-top: 10px;
+      font-weight: bold;
+      color: var(--muted);
+    }
+
+    .recording-status.active {
+      color: var(--red);
+    }
+
+    .recording-banner {
+      display: none;
+      margin-top: 12px;
+      padding: 14px;
+      border: 1px solid var(--red);
+      border-radius: 10px;
+      background: #450a0a;
+      color: #fecaca;
+      font-weight: bold;
+      animation: pulse 1.5s infinite;
+    }
+
+    .recording-banner.active {
+      display: block;
+    }
+
+    .history-mode-banner {
+      display: none;
+      margin-top: 12px;
+      padding: 14px;
+      border: 1px solid var(--orange);
+      border-radius: 10px;
+      background: #431407;
+      color: #fed7aa;
+      font-weight: bold;
+    }
+
+    .history-mode-banner.active {
+      display: block;
+    }
+
+    .history-mode-banner small {
+      display: block;
+      margin-top: 6px;
+      color: #fdba74;
+      font-weight: normal;
+    }
+
+    .session-id {
+      display: block;
+      margin-top: 6px;
+      color: #fca5a5;
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: normal;
+      word-break: break-all;
+    }
+
+    @keyframes pulse {
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.65;
+      }
+    }
+
     .dashboard {
       display: grid;
       grid-template-columns: minmax(260px, 320px) 1fr;
       gap: 18px;
       align-items: start;
-    }
-
-    .sidebar,
-    .charts-area {
-      min-width: 0;
     }
 
     .pid-list {
@@ -79,7 +198,8 @@
       gap: 10px;
     }
 
-    .pid-card {
+    .pid-card,
+    .chart-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -90,7 +210,6 @@
       display: flex;
       justify-content: space-between;
       gap: 8px;
-      align-items: center;
     }
 
     .pid-code {
@@ -99,14 +218,8 @@
       font-family: monospace;
     }
 
-    .pid-unit {
-      color: var(--muted);
-      font-size: 13px;
-    }
-
     .pid-name {
       margin-top: 6px;
-      color: var(--text);
       font-size: 14px;
     }
 
@@ -116,8 +229,9 @@
       font-weight: bold;
     }
 
-    .pid-time {
-      margin-top: 4px;
+    .pid-unit,
+    .pid-time,
+    .history-info small {
       color: var(--muted);
       font-size: 12px;
     }
@@ -128,21 +242,32 @@
       gap: 18px;
     }
 
-    .chart-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
-      min-width: 0;
-    }
-
-    .chart-card h3 {
-      margin-bottom: 12px;
-    }
-
     .chart-wrapper {
       position: relative;
       height: 300px;
+    }
+
+    .history-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      padding: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .history-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
 
     #log {
@@ -158,67 +283,172 @@
     }
 
     @media (max-width: 900px) {
-      .dashboard {
-        grid-template-columns: 1fr;
-      }
-
+      .dashboard,
       .charts-grid {
         grid-template-columns: 1fr;
       }
     }
   </style>
 </head>
-<body>
-  <h1>Telemetria OBD-II</h1>
 
-  <div class="panel">
-    <div id="status" class="disconnected">Desconectado</div>
-  </div>
+<body>
+  <h1>SOBD2 — Telemetria OBD-II</h1>
+
+  <section class="panel">
+    <div id="status" class="disconnected">
+      SignalR: desconectado
+    </div>
+
+    <div id="recordingStatus" class="recording-status">
+      Gravação: inativa
+    </div>
+
+    <div id="recordingBanner" class="recording-banner">
+      🔴 GRAVAÇÃO EM ANDAMENTO
+      <span id="recordingSession" class="session-id"></span>
+    </div>
+
+    <div id="historyModeBanner" class="history-mode-banner">
+      🟠 MODO DE REVISÃO DO HISTÓRICO
+      <small>
+        Os gráficos exibidos pertencem a uma gravação já finalizada.
+        A telemetria em tempo real continua conectada, mas seus pontos
+        não são adicionados enquanto este modo estiver ativo.
+      </small>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Controle de gravação</h2>
+
+    <div class="toolbar">
+      <label for="deviceId">Dispositivo:</label>
+      <input id="deviceId" value="mock-esp32" />
+
+      <label for="vehicle">Veículo:</label>
+      <input id="vehicle" value="Chevrolet Celta" />
+
+      <button id="startRecordingButton" class="primary">
+        Iniciar gravação
+      </button>
+
+      <button id="stopRecordingButton" class="danger" disabled>
+        Parar gravação
+      </button>
+
+      <button id="refreshHistoryButton" class="secondary">
+        Atualizar histórico
+      </button>
+
+      <button id="returnRealtimeButton" class="neutral" disabled>
+        Voltar para tempo real
+      </button>
+    </div>
+
+    <p id="activeSession"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Histórico de gravações</h2>
+    <div id="historyList" class="history-list">
+      Nenhuma gravação carregada.
+    </div>
+  </section>
 
   <div class="dashboard">
-    <aside class="panel sidebar">
+    <aside class="panel">
       <h2>Últimos valores</h2>
       <div id="pidList" class="pid-list"></div>
     </aside>
 
-    <main class="panel charts-area">
-      <h2>Gráficos</h2>
+    <main class="panel">
+      <h2 id="chartsTitle">Gráficos em tempo real</h2>
       <div id="chartsContainer" class="charts-grid"></div>
     </main>
   </div>
 
-  <div class="panel">
+  <section class="panel">
     <h2>Logs</h2>
     <pre id="log"></pre>
-  </div>
+  </section>
 
   <script>
-    const statusElement = document.getElementById("status");
-    const pidListElement = document.getElementById("pidList");
-    const chartsContainer = document.getElementById("chartsContainer");
-    const logElement = document.getElementById("log");
+    const API_BASE_URL = "http://localhost:5000";
+    const HUB_URL = `${API_BASE_URL}/hubs/telemetry`;
 
-    const MAX_POINTS = 40;
+    const statusElement =
+      document.getElementById("status");
+
+    const recordingStatusElement =
+      document.getElementById("recordingStatus");
+
+    const recordingBannerElement =
+      document.getElementById("recordingBanner");
+
+    const recordingSessionElement =
+      document.getElementById("recordingSession");
+
+    const historyModeBannerElement =
+      document.getElementById("historyModeBanner");
+
+    const activeSessionElement =
+      document.getElementById("activeSession");
+
+    const pidListElement =
+      document.getElementById("pidList");
+
+    const chartsContainer =
+      document.getElementById("chartsContainer");
+
+    const chartsTitleElement =
+      document.getElementById("chartsTitle");
+
+    const historyListElement =
+      document.getElementById("historyList");
+
+    const logElement =
+      document.getElementById("log");
+
+    const startButton =
+      document.getElementById("startRecordingButton");
+
+    const stopButton =
+      document.getElementById("stopRecordingButton");
+
+    const refreshHistoryButton =
+      document.getElementById("refreshHistoryButton");
+
+    const returnRealtimeButton =
+      document.getElementById("returnRealtimeButton");
+
+    const MAX_POINTS = 100;
+    const chartStates = new Map();
+
+    let isHistoryReviewMode = false;
+    let activeRecordingSessionId = null;
 
     const chartDefinitions = {
       "RPM vs Tempo": {
-        xLabel: "Tempo desde o início da leitura (ms)",
+        xLabel: "Tempo (ms)",
         yLabel: "RPM",
         normalizeX: true,
         color: "#4ade80"
       },
+
       "RPM vs Velocidade": {
         xLabel: "Velocidade (km/h)",
         yLabel: "RPM",
         normalizeX: false,
         color: "#60a5fa"
       },
+
       "MAP vs RPM": {
         xLabel: "RPM",
         yLabel: "MAP (kPa)",
         normalizeX: false,
         color: "#facc15"
       },
+
       "TPS vs RPM": {
         xLabel: "RPM",
         yLabel: "TPS (%)",
@@ -227,27 +457,23 @@
       }
     };
 
-    const chartStates = new Map();
-
     function log(message) {
-      const currentTime = new Date().toLocaleTimeString();
+      const currentTime =
+        new Date().toLocaleTimeString();
 
-      logElement.textContent += `[${currentTime}] ${message}\n`;
-      logElement.scrollTop = logElement.scrollHeight;
+      logElement.textContent +=
+        `[${currentTime}] ${message}\n`;
+
+      logElement.scrollTop =
+        logElement.scrollHeight;
     }
 
-    function formatDeviceTimestamp(timestamp) {
-      const milliseconds = Number(timestamp);
-
-      if (!Number.isFinite(milliseconds)) {
+    function formatDate(value) {
+      if (!value) {
         return "-";
       }
 
-      const totalSeconds = Math.floor(milliseconds / 1000);
-      const minutes = Math.floor(totalSeconds / 60);
-      const seconds = totalSeconds % 60;
-
-      return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+      return new Date(value).toLocaleString("pt-BR");
     }
 
     function formatValue(value) {
@@ -257,24 +483,109 @@
       });
     }
 
+    function enterHistoryReviewMode(sessionId) {
+      isHistoryReviewMode = true;
+
+      historyModeBannerElement.classList.add("active");
+      returnRealtimeButton.disabled = false;
+
+      chartsTitleElement.textContent =
+        "Gráficos da gravação selecionada";
+
+      activeSessionElement.textContent =
+        `Revisando sessão: ${sessionId}`;
+
+      log(`Modo de revisão ativado para a sessão ${sessionId}.`);
+    }
+
+    function leaveHistoryReviewMode() {
+      isHistoryReviewMode = false;
+
+      historyModeBannerElement.classList.remove("active");
+      returnRealtimeButton.disabled = true;
+
+      chartsTitleElement.textContent =
+        "Gráficos em tempo real";
+
+      activeSessionElement.textContent =
+        "Telemetria em tempo real ativa.";
+
+      clearCharts();
+
+      log("Modo de revisão encerrado. Voltando para o tempo real.");
+    }
+
+    function updateRecordingStatus(session) {
+      activeRecordingSessionId = session.id;
+
+      recordingStatusElement.textContent =
+        "Gravação: ativa";
+
+      recordingStatusElement.className =
+        "recording-status active";
+
+      recordingBannerElement.classList.add("active");
+
+      recordingSessionElement.textContent =
+        `Sessão: ${session.id}`;
+
+      activeSessionElement.textContent =
+        `Sessão atual: ${session.id}`;
+
+      startButton.disabled = true;
+      stopButton.disabled = false;
+    }
+
+    function clearRecordingStatus(session) {
+      activeRecordingSessionId = null;
+
+      recordingStatusElement.textContent =
+        "Gravação: finalizada";
+
+      recordingStatusElement.className =
+        "recording-status";
+
+      recordingBannerElement.classList.remove("active");
+      recordingSessionElement.textContent = "";
+
+      activeSessionElement.textContent =
+        `Sessão finalizada: ${session.id}`;
+
+      startButton.disabled = false;
+      stopButton.disabled = true;
+    }
+
     function updatePidList(payload) {
+      if (!Array.isArray(payload)) {
+        return;
+      }
+
       pidListElement.innerHTML = payload
         .map(item => `
           <article class="pid-card">
             <div class="pid-header">
-              <span class="pid-code">${item.pid}</span>
-              <span class="pid-unit">${item.unit ?? ""}</span>
+              <span class="pid-code">
+                ${item.pid ?? "-"}
+              </span>
+
+              <span class="pid-unit">
+                ${item.unit ?? ""}
+              </span>
             </div>
 
-            <div class="pid-name">${item.name ?? "PID desconhecido"}</div>
+            <div class="pid-name">
+              ${item.name ?? "PID desconhecido"}
+            </div>
 
             <div class="pid-value">
               ${formatValue(item.value)}
-              <span class="pid-unit">${item.unit ?? ""}</span>
+              <span class="pid-unit">
+                ${item.unit ?? ""}
+              </span>
             </div>
 
             <div class="pid-time">
-              Leitura: ${formatDeviceTimestamp(item.timestamp)}
+              Timestamp: ${item.timestamp ?? "-"}
             </div>
           </article>
         `)
@@ -286,23 +597,31 @@
         return chartStates.get(chartName);
       }
 
-      const definition = chartDefinitions[chartName] ?? {
-        xLabel: "X",
-        yLabel: "Y",
-        normalizeX: false,
-        color: "#4ade80"
-      };
+      const definition =
+        chartDefinitions[chartName] ?? {
+          xLabel: "X",
+          yLabel: "Y",
+          normalizeX: false,
+          color: "#4ade80"
+        };
 
-      const chartCard = document.createElement("section");
+      const chartCard =
+        document.createElement("section");
+
       chartCard.className = "chart-card";
 
-      const title = document.createElement("h3");
+      const title =
+        document.createElement("h3");
+
       title.textContent = chartName;
 
-      const wrapper = document.createElement("div");
+      const wrapper =
+        document.createElement("div");
+
       wrapper.className = "chart-wrapper";
 
-      const canvas = document.createElement("canvas");
+      const canvas =
+        document.createElement("canvas");
 
       wrapper.appendChild(canvas);
       chartCard.appendChild(title);
@@ -311,6 +630,7 @@
 
       const chart = new Chart(canvas, {
         type: "line",
+
         data: {
           datasets: [
             {
@@ -325,29 +645,28 @@
             }
           ]
         },
+
         options: {
           responsive: true,
           maintainAspectRatio: false,
           animation: false,
           parsing: false,
+
           scales: {
             x: {
               type: "linear",
+
               title: {
                 display: true,
                 text: definition.xLabel
               }
             },
+
             y: {
               title: {
                 display: true,
                 text: definition.yLabel
               }
-            }
-          },
-          plugins: {
-            legend: {
-              display: true
             }
           }
         }
@@ -366,27 +685,40 @@
       return state;
     }
 
-    function addChartPoint(payload) {
-      const chartName = payload.chart;
+    function clearCharts() {
+      for (const state of chartStates.values()) {
+        state.chart.destroy();
+      }
 
-      if (!chartName) {
+      chartStates.clear();
+      chartsContainer.innerHTML = "";
+    }
+
+    function addChartPoint(payload) {
+      if (isHistoryReviewMode) {
+        return;
+      }
+
+      if (!payload || !payload.chart) {
         return;
       }
 
       const rawX = Number(payload.x);
+
       const y = Number(
         Array.isArray(payload.y)
           ? payload.y[0]
           : payload.y
       );
 
-      if (!Number.isFinite(rawX) || !Number.isFinite(y)) {
+      if (!Number.isFinite(rawX) ||
+          !Number.isFinite(y)) {
         return;
       }
 
-      const state = createChartState(chartName);
+      const state =
+        createChartState(payload.chart);
 
-      // Detecta reinicialização do ESP32.
       if (
         state.lastRawX !== null &&
         state.definition.normalizeX &&
@@ -409,12 +741,10 @@
         ? rawX - state.originX
         : rawX;
 
-      const dataset = state.chart.data.datasets[0].data;
+      const dataset =
+        state.chart.data.datasets[0].data;
 
-      dataset.push({
-        x,
-        y
-      });
+      dataset.push({ x, y });
 
       if (dataset.length > MAX_POINTS) {
         dataset.shift();
@@ -423,62 +753,401 @@
       state.chart.update("none");
     }
 
-    const connection = new signalR.HubConnectionBuilder()
-      .withUrl("http://localhost:5000/hubs/telemetry")
-      .withAutomaticReconnect()
-      .build();
+    function createHistoryChartPoints(values) {
+      const rpm = values.get("01-0C");
+      const speed = values.get("01-0D");
+      const map = values.get("01-0B");
+      const tps = values.get("01-11");
+
+      const points = [];
+
+      if (rpm) {
+        points.push({
+          chart: "RPM vs Tempo",
+          x: rpm.timestampMs,
+          y: [rpm.value]
+        });
+      }
+
+      if (rpm && speed) {
+        points.push({
+          chart: "RPM vs Velocidade",
+          x: speed.value,
+          y: [rpm.value]
+        });
+      }
+
+      if (rpm && map) {
+        points.push({
+          chart: "MAP vs RPM",
+          x: rpm.value,
+          y: [map.value]
+        });
+      }
+
+      if (rpm && tps) {
+        points.push({
+          chart: "TPS vs RPM",
+          x: rpm.value,
+          y: [tps.value]
+        });
+      }
+
+      return points;
+    }
+
+    function addHistoryChartPoint(payload) {
+      const previousMode = isHistoryReviewMode;
+      isHistoryReviewMode = false;
+
+      addChartPoint(payload);
+
+      isHistoryReviewMode = previousMode;
+    }
+
+    function rebuildHistoryCharts(buckets) {
+      clearCharts();
+
+      const orderedBuckets = [...buckets]
+        .sort((a, b) =>
+          new Date(a.bucketStart) -
+          new Date(b.bucketStart));
+
+      for (const bucket of orderedBuckets) {
+        const readings = [
+          ...(bucket.readings ?? [])
+        ].sort((a, b) =>
+          new Date(a.recordedAt) -
+          new Date(b.recordedAt));
+
+        const latest = new Map();
+
+        for (const reading of readings) {
+          latest.set(reading.pid, reading);
+
+          const chartPoints =
+            createHistoryChartPoints(latest);
+
+          for (const point of chartPoints) {
+            addHistoryChartPoint(point);
+          }
+        }
+      }
+
+      log(
+        `Gráficos reconstruídos com ` +
+        `${buckets.length} bucket(s).`
+      );
+    }
+
+    async function startRecording() {
+      const deviceId =
+        document.getElementById("deviceId").value;
+
+      const vehicle =
+        document.getElementById("vehicle").value;
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/recordings`,
+        {
+          method: "POST",
+
+          headers: {
+            "Content-Type": "application/json"
+          },
+
+          body: JSON.stringify({
+            deviceId,
+            vehicle
+          })
+        }
+      );
+
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(error);
+      }
+
+      const session = await response.json();
+
+      leaveHistoryReviewMode();
+      updateRecordingStatus(session);
+
+      log(`Gravação iniciada: ${session.id}`);
+    }
+
+    async function stopRecording() {
+      const response = await fetch(
+        `${API_BASE_URL}/api/recordings/stop`,
+        {
+          method: "POST"
+        }
+      );
+
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(error);
+      }
+
+      const session = await response.json();
+
+      clearRecordingStatus(session);
+
+      log(`Gravação finalizada: ${session.id}`);
+
+      await loadHistory();
+    }
+
+    async function loadHistory() {
+      const response = await fetch(
+        `${API_BASE_URL}/api/recordings`
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          "Não foi possível carregar o histórico."
+        );
+      }
+
+      const result = await response.json();
+
+      const sessions = Array.isArray(result)
+        ? result
+        : result.value ?? [];
+
+      historyListElement.innerHTML = "";
+
+      if (sessions.length === 0) {
+        historyListElement.textContent =
+          "Nenhuma gravação encontrada.";
+
+        return;
+      }
+
+      for (const session of sessions) {
+        const item =
+          document.createElement("div");
+
+        item.className = "history-item";
+
+        const info =
+          document.createElement("div");
+
+        info.className = "history-info";
+
+        info.innerHTML = `
+          <strong>
+            ${session.vehicle ?? "Veículo não informado"}
+          </strong>
+
+          <small>
+            Dispositivo: ${session.deviceId}
+          </small>
+
+          <small>
+            Início: ${formatDate(session.startedAt)}
+          </small>
+
+          <small>
+            Fim: ${formatDate(session.endedAt)}
+          </small>
+
+          <small>
+            Status: ${session.status}
+          </small>
+        `;
+
+        const reviewButton =
+          document.createElement("button");
+
+        reviewButton.className = "secondary";
+        reviewButton.textContent = "Revisar";
+
+        reviewButton.addEventListener(
+          "click",
+          () => loadRecording(session.id)
+        );
+
+        item.appendChild(info);
+        item.appendChild(reviewButton);
+        historyListElement.appendChild(item);
+      }
+    }
+
+    async function loadRecording(sessionId) {
+      const response = await fetch(
+        `${API_BASE_URL}/api/recordings/${sessionId}/buckets`
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          "Não foi possível carregar a gravação."
+        );
+      }
+
+      const result = await response.json();
+
+      const buckets = Array.isArray(result)
+        ? result
+        : result.value ?? [];
+
+      enterHistoryReviewMode(sessionId);
+      rebuildHistoryCharts(buckets);
+
+      log(
+        `Sessão ${sessionId} carregada para revisão.`
+      );
+    }
+
+    const connection =
+      new signalR.HubConnectionBuilder()
+        .withUrl(HUB_URL)
+        .withAutomaticReconnect()
+        .build();
 
     connection.on("deviceStatus", message => {
-      log("deviceStatus: " + JSON.stringify(message));
+      statusElement.textContent =
+        message.connected
+          ? "SignalR: conectado"
+          : "SignalR: desconectado";
 
-      statusElement.textContent = message.connected
-        ? "Conectado"
-        : "Desconectado";
+      statusElement.className =
+        message.connected
+          ? "connected"
+          : "disconnected";
 
-      statusElement.className = message.connected
-        ? "connected"
-        : "disconnected";
+      log(
+        "deviceStatus: " +
+        JSON.stringify(message)
+      );
     });
 
     connection.on("pidValue", payload => {
-      log("pidValue: " + JSON.stringify(payload));
       updatePidList(payload);
+      log("pidValue recebido.");
     });
 
     connection.on("chartPoint", payload => {
-      log("chartPoint: " + JSON.stringify(payload));
       addChartPoint(payload);
+
+      log(
+        "chartPoint: " +
+        JSON.stringify(payload)
+      );
     });
 
     connection.onreconnecting(() => {
-      statusElement.textContent = "Reconectando...";
-      statusElement.className = "disconnected";
-      log("Reconectando...");
+      statusElement.textContent =
+        "SignalR: reconectando...";
+
+      statusElement.className =
+        "disconnected";
+
+      log("SignalR reconectando.");
     });
 
     connection.onreconnected(() => {
-      statusElement.textContent = "Conectado";
-      statusElement.className = "connected";
-      log("Reconectado.");
+      statusElement.textContent =
+        "SignalR: conectado";
+
+      statusElement.className =
+        "connected";
+
+      log("SignalR reconectado.");
     });
 
     connection.onclose(() => {
-      statusElement.textContent = "Desconectado";
-      statusElement.className = "disconnected";
-      log("Conexão fechada.");
+      statusElement.textContent =
+        "SignalR: desconectado";
+
+      statusElement.className =
+        "disconnected";
+
+      log("Conexão SignalR fechada.");
     });
+
+    startButton.addEventListener(
+      "click",
+      async () => {
+        try {
+          await startRecording();
+        } catch (error) {
+          log(
+            "Erro ao iniciar gravação: " +
+            error.message
+          );
+
+          alert(
+            "Não foi possível iniciar a gravação."
+          );
+        }
+      }
+    );
+
+    stopButton.addEventListener(
+      "click",
+      async () => {
+        try {
+          await stopRecording();
+        } catch (error) {
+          log(
+            "Erro ao parar gravação: " +
+            error.message
+          );
+
+          alert(
+            "Não foi possível parar a gravação."
+          );
+        }
+      }
+    );
+
+    refreshHistoryButton.addEventListener(
+      "click",
+      async () => {
+        try {
+          await loadHistory();
+          log("Histórico atualizado.");
+        } catch (error) {
+          log(
+            "Erro ao carregar histórico: " +
+            error.message
+          );
+        }
+      }
+    );
+
+    returnRealtimeButton.addEventListener(
+      "click",
+      () => {
+        leaveHistoryReviewMode();
+      }
+    );
 
     async function start() {
       try {
         await connection.start();
 
-        statusElement.textContent = "Conectado";
-        statusElement.className = "connected";
-        log("Conectado ao hub.");
+        statusElement.textContent =
+          "SignalR: conectado";
+
+        statusElement.className =
+          "connected";
+
+        log("Conectado ao hub SignalR.");
+
+        await loadHistory();
       } catch (error) {
-        statusElement.textContent = "Erro";
-        statusElement.className = "disconnected";
-        log("Erro ao conectar: " + error);
+        statusElement.textContent =
+          "SignalR: erro";
+
+        statusElement.className =
+          "disconnected";
+
+        log(
+          "Erro ao conectar: " +
+          error.message
+        );
       }
     }
 
